@@ -420,10 +420,15 @@
     return false;
   }
 
-  function disableBottomLingxi(config) {
+  function cleanBottomNavigation(config) {
     if (!config || !Array.isArray(config.navigationList)) return false;
     var changed = false;
+    var nextList = [];
     config.navigationList.forEach(function (tab) {
+      if (String(tab && tab.iconType) === "7") {
+        changed = true;
+        return;
+      }
       if (
         String(tab && tab.navigationId) === "qw2305190519" &&
         String(tab.iconType) === "6" &&
@@ -432,7 +437,9 @@
         tab.lingxiFlag = "0";
         changed = true;
       }
+      nextList.push(tab);
     });
+    if (changed) config.navigationList = nextList;
     return changed;
   }
 
@@ -451,10 +458,10 @@
     }
 
     if (enabled("BottomClean")) {
-      if (disableBottomLingxi(body.bnavigationService)) changed = true;
+      if (cleanBottomNavigation(body.bnavigationService)) changed = true;
       if (Array.isArray(body.configProvinceList)) {
         body.configProvinceList.forEach(function (config) {
-          if (disableBottomLingxi(config)) changed = true;
+          if (cleanBottomNavigation(config)) changed = true;
         });
       }
     }

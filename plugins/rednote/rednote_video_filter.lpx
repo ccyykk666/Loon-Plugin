@@ -12,7 +12,7 @@ response if ${url} ~= /^https:\/\/rec\.rnote\.com\/api\/sns\/v6\/homefeed(?:\?|$
 response if ${url} ~= /^https:\/\/edith\.rnote\.com\/api\/sns\/v1\/note\/detailfeed\/preload(?:\?|$)/i && ${response.status} == 200 then response.json.jq("(.data.preload_map? | objects) |= with_entries(select(.value?.type != \"video\"))")
 
 [Script]
-response if ${url} ~= /^https:\/\/edith\.rnote\.com\/api\/sns\/v1\/note\/(?:imagefeed|live_photo\/save)(?:\?|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/rednote/rednote_watermark.js?v=20261203") with tag="rednote照片去水印", requires_body=true, timeout=5
+response if ${url} ~= /^https:\/\/edith\.rnote\.com\/api\/sns\/v1\/note\/(?:imagefeed|live_photo\/save)(?:\?|$)/i && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/rednote/rednote_watermark.js") with tag="rednote照片去水印", requires_body=true, timeout=5
 
 [MITM]
 hostname = rec.rnote.com, edith.rnote.com

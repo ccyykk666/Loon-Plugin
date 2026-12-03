@@ -420,11 +420,6 @@
     return false;
   }
 
-  var CLEAN_CALL_ICON_SELECTED =
-    "https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/china-mobile/tab_call_selected.png";
-  var CLEAN_CALL_ICON_UNSELECTED =
-    "https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/china-mobile/tab_call_unselected.png";
-
   function cleanBottomNavigation(config) {
     if (!config || !Array.isArray(config.navigationList)) return false;
     var changed = false;
@@ -438,12 +433,12 @@
         String(tab && tab.iconType) === "2" &&
         String(tab.navigationName) === "通信"
       ) {
-        if (tab.imgSelected !== CLEAN_CALL_ICON_SELECTED) {
-          tab.imgSelected = CLEAN_CALL_ICON_SELECTED;
+        if (tab.imgSelected) {
+          tab.imgSelected = "";
           changed = true;
         }
-        if (tab.imgUnSelected !== CLEAN_CALL_ICON_UNSELECTED) {
-          tab.imgUnSelected = CLEAN_CALL_ICON_UNSELECTED;
+        if (tab.imgUnSelected) {
+          tab.imgUnSelected = "";
           changed = true;
         }
         if (String(tab.bubble) !== "0") {

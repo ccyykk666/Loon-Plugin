@@ -430,27 +430,6 @@
         return;
       }
       if (
-        String(tab && tab.iconType) === "2" &&
-        String(tab.navigationName) === "通信"
-      ) {
-        if (tab.imgSelected) {
-          tab.imgSelected = "";
-          changed = true;
-        }
-        if (tab.imgUnSelected) {
-          tab.imgUnSelected = "";
-          changed = true;
-        }
-        if (String(tab.bubble) !== "0") {
-          tab.bubble = "0";
-          changed = true;
-        }
-        if (String(tab.bubbleShow) !== "0") {
-          tab.bubbleShow = "0";
-          changed = true;
-        }
-      }
-      if (
         String(tab && tab.navigationId) === "qw2305190519" &&
         String(tab.iconType) === "6" &&
         String(tab.lingxiFlag) === "1"

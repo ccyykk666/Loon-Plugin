@@ -86,69 +86,10 @@
     return;
   }
 
-  function utf8Encode(text) {
-    var bytes = [];
-    for (var i = 0; i < text.length; i++) {
-      var code = text.charCodeAt(i);
-      if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
-        var low = text.charCodeAt(i + 1);
-        if (low >= 0xdc00 && low <= 0xdfff) {
-          code = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
-          i++;
-        }
-      }
-      if (code < 0x80) {
-        bytes.push(code);
-      } else if (code < 0x800) {
-        bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-      } else if (code < 0x10000) {
-        bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-      } else {
-        bytes.push(
-          0xf0 | (code >> 18),
-          0x80 | ((code >> 12) & 0x3f),
-          0x80 | ((code >> 6) & 0x3f),
-          0x80 | (code & 0x3f)
-        );
-      }
-    }
-    return bytes;
-  }
-
-  function utf8Decode(bytes) {
-    var chunks = [];
-    var codes = new Array(8192);
-    var output = 0;
-    for (var i = 0; i < bytes.length;) {
-      var first = bytes[i++];
-      var code;
-      if (first < 0x80) {
-        code = first;
-      } else if ((first & 0xe0) === 0xc0) {
-        code = ((first & 0x1f) << 6) | (bytes[i++] & 0x3f);
-      } else if ((first & 0xf0) === 0xe0) {
-        code = ((first & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
-      } else {
-        code = ((first & 0x07) << 18) |
-          ((bytes[i++] & 0x3f) << 12) |
-          ((bytes[i++] & 0x3f) << 6) |
-          (bytes[i++] & 0x3f);
-      }
-      if (code <= 0xffff) {
-        codes[output++] = code;
-      } else {
-        code -= 0x10000;
-        codes[output++] = 0xd800 | (code >> 10);
-        codes[output++] = 0xdc00 | (code & 0x3ff);
-      }
-      if (output >= 8190) {
-        chunks.push(String.fromCharCode.apply(null, codes.slice(0, output)));
-        output = 0;
-      }
-    }
-    if (output) chunks.push(String.fromCharCode.apply(null, codes.slice(0, output)));
-    return chunks.join("");
-  }
+  var encoder = new TextEncoder();
+  var decoder = new TextDecoder();
+  var utf8Encode = function (text) { return encoder.encode(text); };
+  var utf8Decode = function (bytes) { return decoder.decode(bytes); };
 
   var BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   var BASE64_DECODE = (function () {
@@ -164,7 +105,7 @@
     var padding = text.charCodeAt(length - 1) === 61
       ? (text.charCodeAt(length - 2) === 61 ? 2 : 1)
       : 0;
-    var bytes = new Array((length >>> 2) * 3 - padding);
+    var bytes = new Uint8Array((length >>> 2) * 3 - padding);
     var output = 0;
     for (var i = 0; i < length; i += 4) {
       var c0 = BASE64_DECODE[text.charCodeAt(i)];
@@ -203,21 +144,11 @@
   }
 
   function aesCbcEncrypt(bytes, key, iv) {
-    return $crypto.aes.encrypt(new Uint8Array(bytes), {
-      mode: "cbc",
-      key: new Uint8Array(key),
-      iv: new Uint8Array(iv),
-      padding: "pkcs7"
-    }).ciphertext;
+    return $crypto.aes.encrypt(bytes, { mode: "cbc", key: key, iv: iv, padding: "pkcs7" }).ciphertext;
   }
 
   function aesCbcDecrypt(bytes, key, iv) {
-    return $crypto.aes.decrypt(new Uint8Array(bytes), {
-      mode: "cbc",
-      key: new Uint8Array(key),
-      iv: new Uint8Array(iv),
-      padding: "pkcs7"
-    });
+    return $crypto.aes.decrypt(bytes, { mode: "cbc", key: key, iv: iv, padding: "pkcs7" });
   }
 
   function leftRotate(value, count) {
@@ -225,7 +156,7 @@
   }
 
   function md5(text) {
-    var bytes = utf8Encode(text);
+    var bytes = Array.from(utf8Encode(text));
     var bitLength = bytes.length * 8;
     bytes.push(0x80);
     while (bytes.length % 64 !== 56) bytes.push(0);

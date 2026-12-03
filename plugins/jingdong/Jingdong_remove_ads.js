@@ -1,400 +1,291 @@
-const url = $request.url;
-const functionId = url.match(/[?&]functionId=([^&#]*)/)?.[1] || "";
-const options = {
-  HomeClean: true,
-  OrderAds: true,
-  ProfileClean: true,
-  ProductClean: true
-};
-if (typeof $argument === "object" && $argument !== null) {
-  for (const name of Object.keys(options)) {
-    if (!Object.prototype.hasOwnProperty.call($argument, name)) continue;
-    const value = $argument[name];
-    options[name] =
-      value === true || value === "true" || value === 1 || value === "1";
-  }
-}
-const clearRecommendResponse = (obj) => {
-  if (Array.isArray(obj?.wareInfoList)) obj.wareInfoList = [];
-  if (Array.isArray(obj?.tabs)) obj.tabs = [];
-  if (obj?.tabTnInfo) obj.tabTnInfo = {};
-  if (Object.prototype.hasOwnProperty.call(obj, "adIds")) obj.adIds = "";
-  if (Object.prototype.hasOwnProperty.call(obj, "title")) delete obj.title;
-  if (Object.prototype.hasOwnProperty.call(obj, "dmTitle")) delete obj.dmTitle;
-};
+(() => {
+  if (!$response.body) return $done({});
 
-if (!$response.body) {
-  $done({});
-} else {
+  const functionId = $request.url.match(/[?&]functionId=([^&#]*)/i)?.[1] || "";
+  const arg = typeof $argument === "object" && $argument ? $argument : {};
+  const enabled = (name) => {
+    if (!(name in arg)) return true;
+    const v = arg[name];
+    return v === true || v === "true" || v === 1 || v === "1";
+  };
+
+  const DELIVER_DROP = new Set(["banner", "jdDeliveryBanner", "noticeFloorTrack", "orderTrackWidget"]);
+  const ORDER_DROP = new Set([
+    "async_circleTopicFloor",
+    "async_takeoutCrossFloor",
+    "async_taro_contentGrassUpFloor",
+    "bannerFloor",
+    "bpDynamicFloor",
+    "plusFloor"
+  ]);
+  const PROFILE_DROP = new Set([
+    "bigSaleFloor",
+    "buyOften",
+    "marketTNFloor",
+    "newAttentionCard",
+    "newBigSaleFloor",
+    "newCardFloor",
+    "newStyleAttentionCard",
+    "newsFloor",
+    "noticeFloor",
+    "recommendfloor",
+    "simpleCardFloor"
+  ]);
+  const HOME_DROP = new Set([
+    "bottomXview",
+    "dynamicIcon",
+    "float",
+    "hybrid",
+    "photoCeiling",
+    "ruleFloat",
+    "searchIcon",
+    "tabBarAtmosphere",
+    "topRotate"
+  ]);
+  const WARE_DROP = new Set([
+    "ActivityFloor",
+    "bpGiveGifts",
+    "bpGjhs2",
+    "bpdarenping14",
+    "bpyxlc14",
+    "cardBenefitLx",
+    "preferenceMore"
+  ]);
+  const GUIDE_DROP = new Set([
+    "OrderList_InsuranceTip",
+    "OrderList_InsuranceTipExpo",
+    "OrderList_QuickEvaluate",
+    "OrderList_QuickEvaluateExpo"
+  ]);
+
+  const handlers = {
+    deliverLayer: cleanTrack,
+    orderTrackBusiness: cleanTrack,
+    myOrderInfo: cleanMyOrderInfo,
+    newUserAllOrderList: cleanOrderList,
+    personinfoBusiness: cleanProfile,
+    myjdSetBusiness: cleanSettings,
+    welcomeHome: cleanHome,
+    wareBusiness: cleanWare,
+    queryEvaluateFloors: cleanEvaluate,
+    uniformRecommend: cleanRecommend
+  };
+
+  const handler = handlers[functionId];
+  if (!handler) return $done({});
+
   try {
-    let obj = JSON.parse($response.body);
+    const obj = JSON.parse($response.body);
+    return $done(handler(obj) === false ? {} : { body: JSON.stringify(obj) });
+  } catch (_) {
+    return $done({});
+  }
 
-  if (
-    options.OrderAds &&
-    ["deliverLayer", "orderTrackBusiness"].includes(functionId)
-  ) {
-    if (obj?.bannerInfo) delete obj.bannerInfo;
-    if (
-      functionId === "orderTrackBusiness" &&
-      obj?.others &&
-      Object.prototype.hasOwnProperty.call(obj.others, "showRecommendation")
-    ) {
+  function cleanTrack(obj) {
+    delete obj.bannerInfo;
+    if (functionId === "orderTrackBusiness" && obj.others && "showRecommendation" in obj.others) {
       obj.others.showRecommendation = false;
     }
-    if (obj?.floors?.length > 0) {
-      obj.floors = obj.floors.filter(
-        (floor) =>
-          !["banner", "jdDeliveryBanner", "noticeFloorTrack", "orderTrackWidget"].includes(
-            floor?.mId
-          )
-      );
-      for (const floor of obj.floors) {
-        if (floor?.mId === "orderTrackList" && floor?.data?.allPackages) {
-          delete floor.data.allPackages;
-        }
+    if (Array.isArray(obj.floors)) {
+      obj.floors = obj.floors.filter((f) => !DELIVER_DROP.has(f?.mId));
+      for (const f of obj.floors) {
+        if (f?.mId === "orderTrackList" && f.data?.allPackages) delete f.data.allPackages;
       }
     }
-  } else if (options.OrderAds && functionId === "myOrderInfo") {
-    const cleanOrderFloors = (floors) => {
+  }
+
+  function cleanMyOrderInfo(obj) {
+    const clean = (floors) => {
       if (!Array.isArray(floors)) return floors;
-
-      let newFloors = [];
-      for (let floor of floors) {
-        if (
-          [
-            "async_circleTopicFloor",
-            "async_takeoutCrossFloor",
-            "async_taro_contentGrassUpFloor",
-            "bannerFloor",
-            "bpDynamicFloor",
-            "plusFloor"
-          ].includes(floor?.mId)
-        ) {
-          continue;
+      return floors.filter((f) => {
+        if (ORDER_DROP.has(f?.mId)) return false;
+        if (f?.mId === "customerServiceFloor" && f.data?.moreText) {
+          delete f.data.moreIcon;
+          delete f.data.moreIcon_dark;
+          f.data.moreText = " ";
         }
-
-        if (floor?.mId === "customerServiceFloor" && floor?.data?.moreText) {
-          if (floor.data.moreIcon) delete floor.data.moreIcon;
-          if (floor.data.moreIcon_dark) delete floor.data.moreIcon_dark;
-          floor.data.moreText = " ";
-        }
-
-        newFloors.push(floor);
-      }
-      return newFloors;
+        return true;
+      });
     };
-
-    obj.floors = cleanOrderFloors(obj?.floors);
-    if (obj?.data) obj.data.floors = cleanOrderFloors(obj.data.floors);
-    if (obj?.data?.ctx) {
+    obj.floors = clean(obj.floors);
+    if (obj.data) obj.data.floors = clean(obj.data.floors);
+    if (obj.data?.ctx) {
       delete obj.data.ctx.lotteryMap;
       delete obj.data.ctx.adBannerInfo;
       delete obj.data.ctx.orderDetailGuide;
     }
-  } else if (options.OrderAds && functionId === "queryFloorDetailInfo") {
-    const removeFloorIds = [
-      "async_circleTopicFloor",
-      "async_recommendFloor",
-      "async_takeoutCrossFloor",
-      "async_taro_contentGrassUpFloor",
-      "bpDynamicFloor",
-      "plusFloor"
-    ];
-    const keepFloor = (floor) => !removeFloorIds.includes(floor?.mId);
-    if (obj?.floors?.length > 0) obj.floors = obj.floors.filter(keepFloor);
-    if (obj?.data?.floors?.length > 0) {
-      obj.data.floors = obj.data.floors.filter(keepFloor);
-    }
-  } else if (options.OrderAds && functionId === "newUserAllOrderList") {
-    const navigationTabs = obj?.listNavigationTabList;
-    if (Array.isArray(navigationTabs)) {
-      for (const tab of navigationTabs) {
-        if (String(tab?.tabId) === "2") {
-          tab.tabIconUrl = "";
-          tab.tabIconDarkUrl = "";
-          tab.tabIconWidth = 0;
-          tab.tabIconHeight = 0;
-          tab.deliveryLottieMap = {};
-          tab.deliveryLottieUrl = "";
-          tab.iosDeliveryLottieUrl = "";
-          tab.showDeliveryClose = false;
-        } else if (String(tab?.tabId) === "3") {
-          tab.tabIconUrl = "";
-          tab.tabIconDarkUrl = "";
-          tab.tabIconWidth = 0;
-          tab.tabIconHeight = 0;
-          tab.carouselIconList = [];
-          tab.carouselIconDarkList = [];
-          tab.carouselNum = 0;
-        }
+  }
+
+  function cleanOrderList(obj) {
+    for (const tab of obj.listNavigationTabList || []) {
+      const id = String(tab?.tabId);
+      if (id === "2") {
+        Object.assign(tab, {
+          tabIconUrl: "",
+          tabIconDarkUrl: "",
+          tabIconWidth: 0,
+          tabIconHeight: 0,
+          deliveryLottieMap: {},
+          deliveryLottieUrl: "",
+          iosDeliveryLottieUrl: "",
+          showDeliveryClose: false
+        });
+      } else if (id === "3") {
+        Object.assign(tab, {
+          tabIconUrl: "",
+          tabIconDarkUrl: "",
+          tabIconWidth: 0,
+          tabIconHeight: 0,
+          carouselIconList: [],
+          carouselIconDarkList: [],
+          carouselNum: 0
+        });
       }
     }
-
-    for (const order of obj?.orderList || []) {
-      const guide = order?.operateGuideFloor;
-      if (
-        guide?.clickPoint === "OrderList_InsuranceTip" ||
-        guide?.exPoint === "OrderList_InsuranceTipExpo" ||
-        guide?.clickPoint === "OrderList_QuickEvaluate" ||
-        guide?.exPoint === "OrderList_QuickEvaluateExpo"
-      ) {
+    for (const order of obj.orderList || []) {
+      const g = order?.operateGuideFloor;
+      if (GUIDE_DROP.has(g?.clickPoint) || GUIDE_DROP.has(g?.exPoint)) {
         delete order.operateGuideFloor;
       }
-
-      for (const button of order?.buttons || []) {
-        if (
-          button?.btnEvent?.clickPoint === "OrderList_CommentsShare" &&
-          button?.businessMap &&
-          Object.prototype.hasOwnProperty.call(
-            button.businessMap,
-            "cancelDetainText"
-          )
-        ) {
-          delete button.businessMap.cancelDetainText;
+      for (const btn of order?.buttons || []) {
+        if (btn?.btnEvent?.clickPoint === "OrderList_CommentsShare" && btn.businessMap) {
+          delete btn.businessMap.cancelDetainText;
         }
       }
     }
-  } else if (options.ProfileClean && functionId === "personinfoBusiness") {
-    const removeFloorIds = [
-      "bigSaleFloor",
-      "buyOften",
-      "marketTNFloor",
-      "newAttentionCard",
-      "newBigSaleFloor",
-      "newCardFloor",
-      "newStyleAttentionCard",
-      "newsFloor",
-      "noticeFloor",
-      "recommendfloor",
-      "simpleCardFloor"
-    ];
+  }
 
-    const cleanFloors = (floors) => {
+  function cleanProfile(obj) {
+    const clean = (floors) => {
       if (!Array.isArray(floors)) return floors;
-
-      let newFloors = [];
-      for (let floor of floors) {
-        if (removeFloorIds.includes(floor?.mId)) continue;
-
-        if (floor?.mId === "marketTNFloorNew") {
-          const tnData = floor?.data?.tnData;
-
-          if (Array.isArray(tnData?.nodes) || Array.isArray(tnData?.cardListStatic)) {
-            continue;
+      return floors.filter((f) => {
+        const id = f?.mId;
+        if (PROFILE_DROP.has(id)) return false;
+        if (id === "marketTNFloorNew") {
+          const tn = f.data?.tnData;
+          if (Array.isArray(tn?.nodes) || Array.isArray(tn?.cardListStatic)) return false;
+          if (tn) {
+            delete tn.concisePlusInfo;
+            delete tn.newsInfo;
+            if (tn.commentRemindInfo?.infos?.length) tn.commentRemindInfo.infos = [];
           }
-
-          if (tnData?.concisePlusInfo) delete tnData.concisePlusInfo;
-          if (tnData?.newsInfo) delete tnData.newsInfo;
-          if (tnData?.commentRemindInfo?.infos?.length > 0) {
-            tnData.commentRemindInfo.infos = [];
-          }
-        } else if (floor?.mId === "basefloorinfo") {
-          if (floor?.data?.commonPopup) delete floor.data.commonPopup;
-          if (floor?.data?.commonPopup_dynamic) delete floor.data.commonPopup_dynamic;
-          if (floor?.data?.floatLayer) delete floor.data.floatLayer;
-          if (floor?.data?.commonTips?.length > 0) floor.data.commonTips = [];
-          if (floor?.data?.commonWindows?.length > 0) floor.data.commonWindows = [];
-        } else if (floor?.mId === "orderIdFloor") {
-          if (floor?.data?.commentRemindInfo?.infos?.length > 0) {
-            floor.data.commentRemindInfo.infos = [];
-          }
-        } else if (floor?.mId === "userinfo") {
-          if (floor?.data?.newPlusBlackCard) delete floor.data.newPlusBlackCard;
+        } else if (id === "basefloorinfo" && f.data) {
+          delete f.data.commonPopup;
+          delete f.data.commonPopup_dynamic;
+          delete f.data.floatLayer;
+          if (f.data.commonTips?.length) f.data.commonTips = [];
+          if (f.data.commonWindows?.length) f.data.commonWindows = [];
+        } else if (id === "orderIdFloor" && f.data?.commentRemindInfo?.infos?.length) {
+          f.data.commentRemindInfo.infos = [];
+        } else if (id === "userinfo" && f.data) {
+          delete f.data.newPlusBlackCard;
         }
-
-        newFloors.push(floor);
-      }
-      return newFloors;
-    };
-
-    obj.floors = cleanFloors(obj?.floors);
-    if (obj?.others) obj.others.floors = cleanFloors(obj.others.floors);
-  } else if (
-    options.ProfileClean &&
-    functionId === "myjdSetBusiness"
-  ) {
-    if (Array.isArray(obj?.floors)) {
-      obj.floors = obj.floors.filter((floor) => {
-        const nodes = floor?.data?.nodes;
-        return (
-          floor?.refId !== "TN_settingsToolFloors" &&
-          !nodes?.some((node) => node?.functionId === "changyonggongju")
-        );
+        return true;
       });
+    };
+    obj.floors = clean(obj.floors);
+    if (obj.others) obj.others.floors = clean(obj.others.floors);
+  }
 
-      for (const floor of obj.floors) {
-        const templateId = String(floor?.tnConfig?.templateId || "");
-        if (!templateId.includes("jdmine_setting_menu")) continue;
-
-        for (const node of floor?.data?.nodes || []) {
-          if (node?.functionId === "i18n") continue;
-          if (node?.subtitle && typeof node.subtitle === "object") {
-            node.subtitle.value = "";
-          }
-          if (Object.prototype.hasOwnProperty.call(node, "showRedDot")) {
-            node.showRedDot = 0;
-          }
-          if (Object.prototype.hasOwnProperty.call(node, "redDotType")) {
-            node.redDotType = 0;
-          }
-        }
-      }
-    }
-  } else if (
-    options.HomeClean &&
-    functionId === "welcomeHome"
-  ) {
-    const removeTypes = [
-      "bottomXview",
-      "dynamicIcon",
-      "float",
-      "hybrid",
-      "photoCeiling",
-      "ruleFloat",
-      "searchIcon",
-      "tabBarAtmosphere",
-      "topRotate"
-    ];
-
-    if (obj?.floorList?.length > 0) {
-      obj.floorList = obj.floorList.filter(
-        (floor) => !removeTypes.includes(floor?.type)
-      );
-    }
-    if (obj?.webViewFloorList?.length > 0) obj.webViewFloorList = [];
-    if (obj?.promotionTabs) delete obj.promotionTabs;
-
-    const topTabs = obj?.multipleTabs?.content?.data;
-    if (Array.isArray(topTabs)) {
-      const deliveryTab = topTabs.find(
-        (tab) => Number(tab?.id) === 495057
-      );
-      if (deliveryTab) {
-        deliveryTab.labelNormal = "";
-        deliveryTab.labelDark = "";
-        deliveryTab.labelDeep = "";
-        deliveryTab.keepLabel = 0;
-        deliveryTab.labelWidth = 40;
-      }
-
-      obj.multipleTabs.content.data = topTabs.filter(
-        (tab) =>
-          Number(tab?.id) !== 482858 &&
-          Number(tab?.tabType) !== 3
-      );
-    }
-  } else if (options.HomeClean && functionId === "clickRecommend") {
-    if (obj?.data?.length > 0) {
-      obj.data = obj.data.filter(
-        (item) => !(item?.insertBizData && item?.tnTemplate)
-      );
-    }
-  } else if (options.ProductClean && functionId === "wareBusiness") {
-    const data = obj?.commonBaseInfo?.data;
-    if (data?.liveInfo) delete data.liveInfo;
-    if (data?.floatingAssistant) delete data.floatingAssistant;
-    if (data?.asynContext && Object.prototype.hasOwnProperty.call(data.asynContext, "avoidLive")) {
-      data.asynContext.avoidLive = true;
-    }
-    if (data) {
-      if (Object.prototype.hasOwnProperty.call(data, "aigcFlag")) {
-        data.aigcFlag = false;
-      }
-      if (Object.prototype.hasOwnProperty.call(data, "aigcFlagV2")) {
-        data.aigcFlagV2 = false;
-      }
-      if (Object.prototype.hasOwnProperty.call(data, "aigcFloorId")) {
-        delete data.aigcFloorId;
-      }
-      if (Object.prototype.hasOwnProperty.call(data, "aigcBizInfo")) {
-        delete data.aigcBizInfo;
-      }
-    }
-    if (obj?.shareData?.statusInfo) {
-      obj.shareData.statusInfo.livewindow = false;
-    }
-
-    if (data?.daJiaPing?.floorQoList?.length > 0) {
-      for (let item of data.daJiaPing.floorQoList) {
-        if (Object.prototype.hasOwnProperty.call(item, "aiOverview")) {
-          item.aiOverview = "0";
-        }
-      }
-    }
-    if (obj?.floors?.length > 0) {
-      const removeFloorIds = [
-        "ActivityFloor",
-        "bpGiveGifts",
-        "bpGjhs2",
-        "bpdarenping14",
-        "bpyxlc14",
-        "cardBenefitLx",
-        "preferenceMore"
-      ];
-      obj.floors = obj.floors.filter(
-        (floor) => !removeFloorIds.includes(floor?.mId)
-      );
-    }
-  } else if (options.ProductClean && functionId === "queryEvaluateFloors") {
-    const result = obj?.result;
-    if (result && typeof result === "object") {
-      for (let section of Object.values(result)) {
-        if (!section || typeof section !== "object") continue;
-        if (Object.prototype.hasOwnProperty.call(section, "AIcomment")) {
-          section.AIcomment = "0";
-        }
-        if (section.aiCommentInfo) delete section.aiCommentInfo;
-        if (section?.commentIconInfo?.aiTitleIcon) {
-          delete section.commentIconInfo.aiTitleIcon;
-        }
-        if (section?.commentIconInfo?.darkAiTitleIcon) {
-          delete section.commentIconInfo.darkAiTitleIcon;
-        }
-        for (let listName of ["semanticTagList", "tagStatisticsinfoList"]) {
-          for (let item of section?.[listName] || []) {
-            if (item?.aiCommentInfo) delete item.aiCommentInfo;
-          }
-        }
-      }
-    }
-  } else if (functionId === "uniformRecommend") {
-    const rawRequestBody =
-      typeof $request.body === "string" ? $request.body : "";
-    let decodedRequestBody = rawRequestBody;
-    try {
-      decodedRequestBody = decodeURIComponent(rawRequestBody);
-    } catch (_) {}
-    const requestContext = `${rawRequestBody}\n${decodedRequestBody}`;
-    const headers = $request.headers || {};
-    const refererKey = Object.keys(headers).find(
-      (name) => name.toLowerCase() === "x-referer-page"
+  function cleanSettings(obj) {
+    if (!Array.isArray(obj.floors)) return false;
+    obj.floors = obj.floors.filter(
+      (f) => f?.refId !== "TN_settingsToolFloors" && !f?.data?.nodes?.some((n) => n?.functionId === "changyonggongju")
     );
-    const requestRefererPage = String(headers[refererKey] || "");
-    const isOrderRecommend =
-      requestContext.includes("JDOrderTest_p_detail") ||
-      requestContext.includes("JDOrderTest_p_orderlist") ||
-      ["2338", "4262"].includes(String(obj?.adIds || ""));
-    const isLogisticsRecommend =
-      requestRefererPage === "JDOrderTrackBigMapViewController" ||
-      (/"source"\s*:\s*4\s*[,}]/.test(requestContext) &&
-        requestContext.includes('"dlvAddr"'));
-    const isMessageRecommend =
-      requestContext.includes("NavigationBar_DeployButton") ||
-      requestContext.includes('"source":101') ||
-      String(obj?.adIds || "") === "50840" ||
-      (Array.isArray(obj?.tabs) && obj?.tabTnInfo);
-
-    if (
-      (options.OrderAds && (isOrderRecommend || isLogisticsRecommend)) ||
-      isMessageRecommend
-    ) {
-      clearRecommendResponse(obj);
+    for (const f of obj.floors) {
+      if (!String(f?.tnConfig?.templateId || "").includes("jdmine_setting_menu")) continue;
+      for (const node of f.data?.nodes || []) {
+        if (node?.functionId === "i18n") continue;
+        if (node?.subtitle && typeof node.subtitle === "object") node.subtitle.value = "";
+        if ("showRedDot" in node) node.showRedDot = 0;
+        if ("redDotType" in node) node.redDotType = 0;
+      }
     }
   }
 
-    $done({ body: JSON.stringify(obj) });
-  } catch (error) {
-    console.log("京东净化失败，放行原响应: " + error);
-    $done({});
+  function cleanHome(obj) {
+    if (Array.isArray(obj.floorList)) {
+      obj.floorList = obj.floorList.filter((f) => !HOME_DROP.has(f?.type));
+    }
+    if (obj.webViewFloorList?.length) obj.webViewFloorList = [];
+    delete obj.promotionTabs;
+    const tabs = obj.multipleTabs?.content?.data;
+    if (Array.isArray(tabs)) {
+      const delivery = tabs.find((t) => Number(t?.id) === 495057);
+      if (delivery) {
+        Object.assign(delivery, { labelNormal: "", labelDark: "", labelDeep: "", keepLabel: 0, labelWidth: 40 });
+      }
+      obj.multipleTabs.content.data = tabs.filter((t) => Number(t?.id) !== 482858 && Number(t?.tabType) !== 3);
+    }
   }
-}
+
+  function cleanWare(obj) {
+    const data = obj.commonBaseInfo?.data;
+    if (data) {
+      delete data.liveInfo;
+      delete data.floatingAssistant;
+      delete data.aigcFloorId;
+      delete data.aigcBizInfo;
+      if (data.asynContext && "avoidLive" in data.asynContext) data.asynContext.avoidLive = true;
+      if ("aigcFlag" in data) data.aigcFlag = false;
+      if ("aigcFlagV2" in data) data.aigcFlagV2 = false;
+      for (const item of data.daJiaPing?.floorQoList || []) {
+        if ("aiOverview" in item) item.aiOverview = "0";
+      }
+    }
+    if (obj.shareData?.statusInfo) obj.shareData.statusInfo.livewindow = false;
+    if (Array.isArray(obj.floors)) obj.floors = obj.floors.filter((f) => !WARE_DROP.has(f?.mId));
+  }
+
+  function cleanEvaluate(obj) {
+    if (!obj.result || typeof obj.result !== "object") return false;
+    for (const sec of Object.values(obj.result)) {
+      if (!sec || typeof sec !== "object") continue;
+      if ("AIcomment" in sec) sec.AIcomment = "0";
+      delete sec.aiCommentInfo;
+      if (sec.commentIconInfo) {
+        delete sec.commentIconInfo.aiTitleIcon;
+        delete sec.commentIconInfo.darkAiTitleIcon;
+      }
+      for (const key of ["semanticTagList", "tagStatisticsinfoList"]) {
+        for (const item of sec[key] || []) delete item?.aiCommentInfo;
+      }
+    }
+  }
+
+  function cleanRecommend(obj) {
+    const raw = typeof $request.body === "string" ? $request.body : "";
+    let decoded = raw;
+    try {
+      decoded = decodeURIComponent(raw);
+    } catch (_) {}
+    const ctx = `${raw}\n${decoded}`;
+    const headers = $request.headers || {};
+    const refererKey = Object.keys(headers).find((k) => k.toLowerCase() === "x-referer-page");
+    const referer = String(headers[refererKey] || "");
+    const adIds = String(obj.adIds || "");
+
+    const isOrder =
+      ctx.includes("JDOrderTest_p_detail") ||
+      ctx.includes("JDOrderTest_p_orderlist") ||
+      adIds === "2338" ||
+      adIds === "4262";
+    const isLogistics =
+      referer === "JDOrderTrackBigMapViewController" ||
+      (/"source"\s*:\s*4\s*[,}]/.test(ctx) && ctx.includes('"dlvAddr"'));
+    const isMessage =
+      ctx.includes("NavigationBar_DeployButton") ||
+      ctx.includes('"source":101') ||
+      adIds === "50840" ||
+      (Array.isArray(obj.tabs) && obj.tabTnInfo);
+
+    if (!((enabled("OrderAds") && (isOrder || isLogistics)) || isMessage)) return false;
+
+    if (Array.isArray(obj.wareInfoList)) obj.wareInfoList = [];
+    if (Array.isArray(obj.tabs)) obj.tabs = [];
+    if (obj.tabTnInfo) obj.tabTnInfo = {};
+    if ("adIds" in obj) obj.adIds = "";
+    delete obj.title;
+    delete obj.dmTitle;
+  }
+})();

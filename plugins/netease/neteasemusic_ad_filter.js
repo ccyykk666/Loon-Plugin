@@ -13,6 +13,8 @@ const SETTINGS = {
   TopAI: ARGUMENTS.TopAI ?? false,
   MineClean: ARGUMENTS.MineClean ?? true,
   SearchTabExperiment: ARGUMENTS.SearchTabExperiment ?? false,
+  MineIconExperiment: ARGUMENTS.MineIconExperiment ?? true,
+  ShuffleBoostExperiment: ARGUMENTS.ShuffleBoostExperiment ?? true,
 };
 const REQUEST_PATH = extractApiPath(globalThis.$request?.url ?? "");
 const RESPONSE_BYTES = globalThis.$response?.body;
@@ -176,6 +178,8 @@ function clientExperimentOverrides() {
       },
     };
   }
+  if (SETTINGS.MineIconExperiment) overrides["hy-mine-icon-1022"] = { group: "t1" };
+  if (SETTINGS.ShuffleBoostExperiment) overrides["playlist_shuffle_new_song_boost_exp"] = { group: "t1" };
   return overrides;
 }
 
@@ -658,7 +662,7 @@ function hasCleaningTargets(path, text) {
     case "/experiment/group/batch/get":
       return text.includes("hy-hepaituijian");
     case "/rtrs/abt/front/expinfo/list":
-      return SETTINGS.SearchTabExperiment ||
+      return Object.keys(clientExperimentOverrides()).length > 0 ||
         /lyrics_addcomment|New_Agent_Entry_Added_for_Search/.test(text);
     case "/link/scene/show/resource":
     case "/link/scene/show/resource/scene-code/player":

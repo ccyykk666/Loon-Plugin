@@ -102,7 +102,7 @@ SOFTWARE.
   };
   const MAX_PACKET = 262144;
   const MAX_JSON = 2097152;
-  const QRT = /[?&]qrt=(p_homeRecommend|qpub_animateSloganView|p_secondScreen_cards|pp_gw_u_myMainCard|pp_gw_u_myHeadInfo|suggestion_operation_app|innovation_popular_recommend|innovation_rankinglist_head|innovation_single_rankinglist|content_api_common_desert_damo_getPostList|content_api_common_feed_open_postList)(?:&|$)/;
+  const QRT = /[?&]qrt=(p_homeRecommend|p_homeSwitch_migration|qpub_animateSloganView|p_secondScreen_cards|pp_gw_u_myMainCard|pp_gw_u_myHeadInfo|suggestion_operation_app|innovation_popular_recommend|innovation_rankinglist_head|innovation_single_rankinglist|content_api_common_desert_damo_getPostList|content_api_common_feed_open_postList|content_flight_common_getFeedFallbackResult|f_flight_homecard_sort_item|f_flight_home_head|f_flight_home_marketing|f_flight_home_carousel|f_flight_homecard_secondFloor)(?:&|$)/;
   function u32(bytes, offset) {
     return ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
   }
@@ -231,13 +231,16 @@ SOFTWARE.
       case "p_homeRecommend":
         clear(data, "recList");
         break;
+      case "p_homeSwitch_migration":
+        if (data.sdkAdSwitch === true) { data.sdkAdSwitch = false; changed = true; }
+        break;
       case "qpub_animateSloganView":
         for (const key of ["imgUrl", "jumpUrl"]) {
           if (typeof data[key] === "string" && data[key].length) { data[key] = ""; changed = true; }
         }
         break;
       case "p_secondScreen_cards":
-        filter(data, "displayCards", item => item && item.itemType === 19 && item.fiveMarketing);
+        filter(data, "displayCards", item => item && ((item.itemType === 19 && item.fiveMarketing) || (item.itemType === 9 && item.logKey === "damoInfoFlowTabs")));
         break;
       case "pp_gw_u_myMainCard":
         if (data.financial && typeof data.financial === "object") clear(data.financial, "cards");
@@ -262,6 +265,30 @@ SOFTWARE.
         break;
       case "content_api_common_feed_open_postList":
         if (!data.bstatus || data.bstatus.code === 0) clear(data, "list");
+        break;
+      case "content_flight_common_getFeedFallbackResult":
+        clear(data, "postList");
+        clear(data, "detailList");
+        break;
+      case "f_flight_homecard_sort_item":
+        filter(data, "sortItem", item => item !== "priority_task_notification");
+        break;
+      case "f_flight_home_head":
+        remove(data, "noticeTip");
+        break;
+      case "f_flight_home_marketing":
+        clear(data, "combineActivityList");
+        clear(data, "rotationActivityList");
+        for (const key of ["bannerImageUrl", "bannerJumpUrl"]) {
+          if (typeof data[key] === "string" && data[key].length) { data[key] = ""; changed = true; }
+        }
+        break;
+      case "f_flight_home_carousel":
+        if (data.adInfo && typeof data.adInfo === "object") clear(data.adInfo, "adItemList");
+        remove(data, "lottieVO");
+        break;
+      case "f_flight_homecard_secondFloor":
+        remove(data, "activity");
         break;
     }
     return changed;

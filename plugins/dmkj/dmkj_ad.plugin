@@ -8,11 +8,11 @@
 #!date=2026-12-03
 
 [Rewrite]
-response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/appPic\/homepage(?:\?.*)?$/ && ${response.status} == 200 then response.json.replace("data", {})
-response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/v3\/user\/(?:advertising|ad)\/list(?:\?.*)?$/ && ${response.status} == 200 then response.json.replace("data", [])
-response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/v2\/index\/promotionlist(?:\?.*)?$/ && ${response.status} == 200 then response.json.replace("data.bannerList", [])
-response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/points\/index(?:\?.*)?$/ && ${response.status} == 200 then response.json.replace(["data.ad", "data.centerTaskAdId", "data.centerAdId", "data.listAdId", "data.bannerAdId", "data.listTaskAdId", "data.task"], [0, 0, 0, 0, 0, 0, []]) | response.json.delete("data.equities")
-response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/equities\/page(?:\?.*)?$/ && ${response.status} == 200 then response.json.replace(["data.total", "data.list", "data.haveMore"], [0, [], false])
+response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/appPic\/homepage(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq(".data = {}")
+response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/v3\/user\/(?:advertising|ad)\/list(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq(".data = []")
+response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/v2\/index\/promotionlist(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq(".data.bannerList = []")
+response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/points\/index(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq(".data |= (.ad = 0 | .centerTaskAdId = 0 | .centerAdId = 0 | .listAdId = 0 | .bannerAdId = 0 | .listTaskAdId = 0 | .task = [] | del(.equities))")
+response if ${url} ~= /^https:\/\/appdmkj\.5idream\.net\/equities\/page(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq(".data |= (.total = 0 | .list = [] | .haveMore = false)")
 
 [MITM]
 hostname = appdmkj.5idream.net

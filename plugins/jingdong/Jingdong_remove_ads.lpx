@@ -34,11 +34,11 @@ response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/clien
 
 response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=newPurchaseWareCheck(?:&|$)/i && ${response.status} == 200 then response.json.delete("purchaseOrder") | response.json.replace("hitOrderHighPriceNewStyle", 0)
 response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getGiftBuyEntryInfo(?:&|$)/i && ${response.status} == 200 then response.json.replace(["newMyOrder", "data.newMyOrder"], [false, false])
-response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryListAsyncInfo(?:&|$)/i && ${response.status} == 200 then response.json.replace("data.guide", {})
-response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=obtainBffGrowingInfo(?:&|$)/i && ${response.status} == 200 then response.json.replace("data.floorList", [])
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryListAsyncInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data? | objects).guide = {}")
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=obtainBffGrowingInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.floorList? | arrays) = []")
 response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryFloorDetailInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("def keep: map(select(.mId | IN(\"async_circleTopicFloor\", \"async_recommendFloor\", \"async_takeoutCrossFloor\", \"async_taro_contentGrassUpFloor\", \"bpDynamicFloor\", \"plusFloor\") | not)); (.floors? | arrays) |= keep | (.data.floors? | arrays) |= keep")
 
-response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=querySmallVideoWindow(?:&|$)/i && ${response.status} == 200 then response.json.replace("result.contents", [])
+response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=querySmallVideoWindow(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result.contents? | arrays) = []")
 response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=asyncWare(?:&|$)/i && ${response.status} == 200 then response.json.jq("del(.mergePatches[]? | select(.patch == \"commonBaseInfo.data\") | .data.liveInfo)")
 
 response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=personalCenter(?:&|$)/i && ${response.status} == 200 then response.json.delete("data.operationBanner")

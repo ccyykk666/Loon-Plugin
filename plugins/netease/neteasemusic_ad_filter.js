@@ -13,8 +13,6 @@ const SETTINGS = {
   TopAI: ARGUMENTS.TopAI ?? false,
   MineClean: ARGUMENTS.MineClean ?? true,
   SearchTabExperiment: ARGUMENTS.SearchTabExperiment ?? false,
-  MineIconExperiment: ARGUMENTS.MineIconExperiment ?? true,
-  ShuffleBoostExperiment: ARGUMENTS.ShuffleBoostExperiment ?? true,
 };
 const REQUEST_PATH = extractApiPath(globalThis.$request?.url ?? "");
 const RESPONSE_BYTES = globalThis.$response?.body;
@@ -158,7 +156,7 @@ function cleanClientExperiments(payload) {
   for (let index = payload.data.length - 1; index >= 0; index -= 1) {
     const experiment = payload.data[index];
     const name = experiment?.expName;
-    if (name === "lyrics_addcomment" || name === "New_Agent_Entry_Added_for_Search") {
+    if (name === "lyrics_addcomment" || name === "New_Agent_Entry_Added_for_Search" || name === "VinylpageAgent") {
       payload.data.splice(index, 1);
       changed = true;
     }
@@ -178,8 +176,6 @@ function clientExperimentOverrides() {
       },
     };
   }
-  if (SETTINGS.MineIconExperiment) overrides["hy-mine-icon-1022"] = { group: "t1" };
-  if (SETTINGS.ShuffleBoostExperiment) overrides["playlist_shuffle_new_song_boost_exp"] = { group: "t1" };
   return overrides;
 }
 
@@ -662,8 +658,8 @@ function hasCleaningTargets(path, text) {
     case "/experiment/group/batch/get":
       return text.includes("hy-hepaituijian");
     case "/rtrs/abt/front/expinfo/list":
-      return Object.keys(clientExperimentOverrides()).length > 0 ||
-        /lyrics_addcomment|New_Agent_Entry_Added_for_Search/.test(text);
+      return SETTINGS.SearchTabExperiment ||
+        /lyrics_addcomment|New_Agent_Entry_Added_for_Search|VinylpageAgent/.test(text);
     case "/link/scene/show/resource":
     case "/link/scene/show/resource/scene-code/player":
       return /NMHintMVSwitchView|FastPlayRecReasonBubbleView|musicianTalk|artistFollow|PlayerAgentButtonRedDotView|PlayerShareView|player_vinyl_float_guide|player_bottom_toast|player_bottom_left|fast_player_middle_left_toast|player_global_bubble|vinyl_comment_entrance|playlist_detail_top_banner|heijiao_dj_wiki_pop_channel|UgcVideoChange|HOME_ATMOSPHERE_POSITION|SECOND_FLOOR_RESOURCE_POSITION|btn_artist_concert/i.test(text);

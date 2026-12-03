@@ -168,36 +168,33 @@ SOFTWARE.
       }
     }
   }
-  const STATIC_RESPONSES = {
-    content_flight_common_getFeedFallbackResult: { bstatus: { code: 0, des: "成功" }, data: { version: 999999, postList: [], detailList: [] } },
-    f_flight_home_marketing: { bstatus: { code: 0, des: "成功" }, data: { combineActivityList: [], rotationActivityList: [], bannerImageUrl: "", bannerJumpUrl: "" } },
-    f_flight_homecard_secondFloor: { bstatus: { code: 0, des: "成功" }, data: { bstatus: { code: 0, des: "成功" } } },
-    innovation_rankinglist_head: { bstatus: { code: 0, des: "成功" }, data: [] },
-    innovation_single_rankinglist: { bstatus: { code: 0, des: "成功" }, data: { rankLists: [] } }
-  };
-  function unwrap(packet) {
+  function decode(packet) {
     if (!(packet instanceof Uint8Array) || packet.length < 50 || packet.length > MAX_PACKET) throw new Error("Invalid packet size");
     if (u32(packet, 0) || u32(packet, 8) || adler(packet.subarray(16)) !== u32(packet, 12)) throw new Error("Invalid packet checksum");
     const n = packet.length - 44, meta = new Uint8Array(n + 16), tag = hex32(u32(packet, 16));
     transpose(packet, meta, tag, false);
     if (u32(meta, 4) !== 4 || u32(meta, 8) !== n) throw new Error("Unsupported packet layout");
-    return { meta, n, tag, cipher: u32(meta, 0), key: meta.slice(n + 12) };
-  }
-  function decode(packet) {
-    const { meta, n, tag, cipher, key } = unwrap(packet);
     transform(meta, false);
     const compressed = meta.subarray(12, n + 12);
     if (adler(compressed) !== u32(packet, 4)) throw new Error("Invalid payload checksum");
     const flate = getFlate();
-    const json = flate.unzlibSync(compressed);
-    if (json.length >= MAX_JSON) throw new Error("JSON size limit");
-    return { object: JSON.parse(flate.strFromU8(json)), tag, cipher, key };
+    const json = flate.unzlibSync(compressed, { out: new Uint8Array(MAX_JSON) });
+    if (json.length >= MAX_JSON || adler(json) !== u32(compressed, compressed.length - 4)) throw new Error("Invalid JSON checksum or size");
+    const text = flate.strFromU8(json);
+    const tokens = /"(?:\\.|[^"\\])*"|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+    let token;
+    while ((token = tokens.exec(text)) !== null) {
+      if (token[1] && /^-?\d+$/.test(token[1]) && !Number.isSafeInteger(Number(token[1]))) throw new Error("Unsafe integer in JSON");
+    }
+    return { object: JSON.parse(text), tag, cipher: u32(meta, 0), key: meta.slice(n + 12) };
   }
   function encode(decoded) {
     const flate = getFlate();
     const json = flate.strToU8(JSON.stringify(decoded.object));
-    const compressed = flate.zlibSync(json, { level: 0 });
+    if (json.length >= MAX_JSON) throw new Error("JSON size limit");
+    const compressed = flate.zlibSync(json, { level: 6 });
     const n = compressed.length;
+    if (n + 44 > MAX_PACKET) throw new Error("Packet size limit");
     const meta = new Uint8Array(n + 16), packet = new Uint8Array(n + 44);
     put32(meta, 0, decoded.cipher); put32(meta, 4, 4); put32(meta, 8, n);
     meta.set(compressed, 12); meta.set(decoded.key, n + 12);
@@ -212,6 +209,11 @@ SOFTWARE.
     const data = object && object.data;
     if (!data || typeof data !== "object") return false;
     if (object.bstatus && object.bstatus.code !== 0) return false;
+    if (qrt === "innovation_rankinglist_head") {
+      if (!Array.isArray(data) || !data.length) return false;
+      object.data = [];
+      return true;
+    }
     if (Array.isArray(data)) return false;
     let changed = false;
     function clear(parent, key) {
@@ -255,18 +257,18 @@ SOFTWARE.
         clear(data, "advertisementList");
         clear(data, "itemDataList");
         break;
+      case "innovation_single_rankinglist":
+        clear(data, "rankLists");
+        break;
       case "content_api_common_desert_damo_getPostList":
-        if (data.infoFlowCard && typeof data.infoFlowCard === "object") {
-          clear(data.infoFlowCard, "list");
-          if (data.infoFlowCard.end !== true) { data.infoFlowCard.end = true; changed = true; }
-          if (data.infoFlowCard.useDoudi !== false) { data.infoFlowCard.useDoudi = false; changed = true; }
-        }
+        if (data.infoFlowCard && typeof data.infoFlowCard === "object") clear(data.infoFlowCard, "list");
         break;
       case "content_api_common_feed_open_postList":
-        if (!data.bstatus || data.bstatus.code === 0) {
-          clear(data, "list");
-          if (data.lastOne !== true) { data.lastOne = true; changed = true; }
-        }
+        if (!data.bstatus || data.bstatus.code === 0) clear(data, "list");
+        break;
+      case "content_flight_common_getFeedFallbackResult":
+        clear(data, "postList");
+        clear(data, "detailList");
         break;
       case "f_flight_homecard_sort_item":
         filter(data, "sortItem", item => item !== "priority_task_notification");
@@ -274,9 +276,19 @@ SOFTWARE.
       case "f_flight_home_head":
         remove(data, "noticeTip");
         break;
+      case "f_flight_home_marketing":
+        clear(data, "combineActivityList");
+        clear(data, "rotationActivityList");
+        for (const key of ["bannerImageUrl", "bannerJumpUrl"]) {
+          if (typeof data[key] === "string" && data[key].length) { data[key] = ""; changed = true; }
+        }
+        break;
       case "f_flight_home_carousel":
         if (data.adInfo && typeof data.adInfo === "object") clear(data.adInfo, "adItemList");
         remove(data, "lottieVO");
+        break;
+      case "f_flight_homecard_secondFloor":
+        remove(data, "activity");
         break;
     }
     return changed;
@@ -288,16 +300,9 @@ SOFTWARE.
       const url = $request.url || "", match = QRT.exec(url);
       if ($request.method !== "POST" || Number($response.status) !== 200 ||
           !/^https:\/\/slugger\.qunar\.com\/slugger-proxy\?[^#]*$/.test(url) || !match) return $done(result);
-      const qrt = match[1];
-      let body = null;
-      if (Object.prototype.hasOwnProperty.call(STATIC_RESPONSES, qrt)) {
-        const meta = unwrap($response.body);
-        body = encode({ object: STATIC_RESPONSES[qrt], tag: meta.tag, cipher: meta.cipher, key: meta.key });
-      } else {
-        const decoded = decode($response.body);
-        if (clean(qrt, decoded.object)) body = encode(decoded);
-      }
-      if (body) {
+      const decoded = decode($response.body);
+      if (clean(match[1], decoded.object)) {
+        const body = encode(decoded);
         const headers = Object.assign({}, $response.headers || {});
         for (const key of Object.keys(headers)) {
           if (/^(content-length|content-md5|etag)$/i.test(key)) delete headers[key];

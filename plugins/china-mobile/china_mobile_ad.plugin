@@ -5,7 +5,7 @@
 #!system=iOS, iPadOS
 #!loon_version=3.5.1(988)
 #!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/china-mobile/icon.png
-#!date=2026-12-03
+#!date=2026-12-04
 
 [Argument]
 HideTopFamily = switch, false, tag=[顶栏] 隐藏爱家

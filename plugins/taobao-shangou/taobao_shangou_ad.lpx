@@ -1,0 +1,21 @@
+#!name=淘宝闪购去广告
+#!desc=移除淘宝闪购广告
+#!author=ccyykk666[https://github.com/ccyykk666]
+#!category=去广告
+#!system=iOS, iPadOS
+#!loon_version=3.5.1(983)
+#!date=2026-12-09
+
+[Rule]
+AND, ((DOMAIN-SUFFIX, ele.me), (PROTOCOL, UDP)), REJECT-NO-DROP
+AND, ((DOMAIN-SUFFIX, ele.me), (PROTOCOL, TCP)), REJECT-NO-DROP
+AND, ((DOMAIN, acs.m.taobao.com), (PROTOCOL, UDP)), REJECT-NO-DROP
+AND, ((DOMAIN, acs.m.taobao.com), (PROTOCOL, TCP)), REJECT-NO-DROP
+AND, ((DOMAIN, openacs.m.taobao.com), (PROTOCOL, UDP)), REJECT-NO-DROP
+AND, ((DOMAIN, openacs.m.taobao.com), (PROTOCOL, TCP)), REJECT-NO-DROP
+
+[Rewrite]
+request if ${url} ~= /^http:\/\/[^\/]+\/amdc\/mobileDispatch/ && ${request.header['User-Agent']} ~= /eleme/i then reject(200, "ddgksf2013")
+
+[MITM]
+hostname = mtop.ele.me, waimai-guide.ele.me, shopping.ele.me, restapi.ele.me, alsc-buy2.ele.me, acs.m.taobao.com, openacs.m.taobao.com

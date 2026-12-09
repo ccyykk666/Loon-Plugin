@@ -5,7 +5,7 @@
 #!system=iOS, iPadOS
 #!loon_version=3.5.1(983)
 #!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/icon.png
-#!date=2026-12-03
+#!date=2026-12-09
 
 [Argument]
 HomeClean = switch, true, tag=首页净化
@@ -17,12 +17,12 @@ ProductClean = switch, true, tag=商品页净化
 AND, ((DOMAIN, api.m.jd.com), (PROTOCOL, TCP)), REJECT-NO-DROP
 
 [Rewrite]
-request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=wareBusiness(?:&|$)/i then request.header.set("Accept-Encoding", "gzip, deflate, br") | request.header.del("Available-Dictionary")
+request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?/i && (${request.header['Available-Dictionary']} != null || ${request.header['Accept-Encoding']} ~= /\b(?:dcb|dcz|zstd)\b/i || ${url} ~= /[?&]functionId=(?:wareBusiness|welcomeHome)(?:&|$)/i) then request.header.set("Accept-Encoding", "gzip, deflate, br") | request.header.del("Available-Dictionary")
 request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:cartCouponRecommendGoods|intelligentRecommendSku|stationPullService)(?:&|$)/i then reject_dict(200)
-request if ${HomeClean} == true && ${request.header['x-referer-page']} == "JDMainPageViewController" && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=searchBoxWord(?:&|$)/i then reject_dict(200)
+request if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=searchBoxWord(?:&|$)/i then reject_dict(200)
 
 response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=uniformRecommend6(?:&|$)/i then response.body.mock("json", `{"code":"0","tabId":-1,"wareInfoList":[],"adIds":"","waterFlow":"0","isPreload":0}`, 200)
-response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=basicConfig(?:&|$)/i && ${response.status} == 200 then response.json.replace(["data.JDMessage.socketmonitor.isSocketEstablishedAhead", "data.JDMessage.socketmonitor.isSocketReport", "data.JDHttpToolKit.httpdns.httpdns"], [0, 0, 0])
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=basicConfig(?:&|$)/i && ${response.status} == 200 then response.json.replace(["data.JDMessage.socketmonitor.isSocketEstablishedAhead", "data.JDMessage.socketmonitor.isSocketReport", "data.JDHttpToolKit.httpdns.httpdns", "data.JDFoundationConfig.brUpdateConfig.dcbEnable", "data.JDFoundationConfig.brUpdateConfig.appDcbEnable"], [0, 0, 0, "0", "0"])
 response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getBubbleInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result? | arrays) |= map(select(.position != \"find\" and .extraMap?.tab != \"Promotion\")) | if (.result? | arrays | length) == 0 then .islandConfig = false else . end")
 response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=cart(?:&|$)/i && ${response.status} == 200 then response.json.delete(["cartLocationMap.loc_emptyCartFloor2", "emptyCartRecommendFloor"])
 response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryPagePopWindow(?:&|$)/i && ${response.status} == 200 then response.json.jq("if .stayWindowModule?.floor?.boardParams?.ubbLocId == \"totitapop\" then del(.stayWindowModule) else . end")
@@ -47,7 +47,7 @@ response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/cl
 response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=queryCircleInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.wareInfoList? | arrays) = [] | if has(\"hasNextPage\") then .hasNextPage = false else . end | if has(\"hasNext\") then .hasNext = false else . end")
 
 [Script]
-response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=welcomeHome(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东首页净化", timeout=20, requires_body=true
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=welcomeHome(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东首页净化", timeout=20, requires_body=true
 response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:deliverLayer|myOrderInfo|newUserAllOrderList|orderTrackBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东订单净化", timeout=20, requires_body=true
 response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:myjdSetBusiness|personinfoBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东我的页净化", timeout=20, requires_body=true
 response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:queryEvaluateFloors|wareBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东商品页净化", timeout=20, requires_body=true

@@ -15,7 +15,8 @@ AND, ((DOMAIN, openacs.m.taobao.com), (PROTOCOL, UDP)), REJECT-NO-DROP
 AND, ((DOMAIN, openacs.m.taobao.com), (PROTOCOL, TCP)), REJECT-NO-DROP
 
 [Rewrite]
-request if ${url} ~= /^http:\/\/[^\/]+\/amdc\/mobileDispatch/ && ${request.header['User-Agent']} ~= /eleme/i then reject(200, "ddgksf2013")
+request if ${url} ~= /^https?:\/\/[^\/]+\/amdc\/mobileDispatch/ && ${request.header['User-Agent']} ~= /eleme/i then reject(200, "ddgksf2013")
+request if ${url} ~= /^https:\/\/(?:mtop|waimai-guide|shopping|restapi|alsc-buy2)\.ele\.me\/gw\//i && ${request.header['Accept-Encoding']} ~= /zstd/i then request.header.set("Accept-Encoding", "gzip, deflate, br")
 
 [MITM]
-hostname = mtop.ele.me, waimai-guide.ele.me, shopping.ele.me, restapi.ele.me, alsc-buy2.ele.me, acs.m.taobao.com, openacs.m.taobao.com
+hostname = amdc.m.ele.me, mtop.ele.me, waimai-guide.ele.me, shopping.ele.me, restapi.ele.me, alsc-buy2.ele.me, acs.m.taobao.com, openacs.m.taobao.com

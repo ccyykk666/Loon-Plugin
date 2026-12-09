@@ -29,7 +29,7 @@ response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?fu
 response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=start(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.images? | arrays) = [] | if has(\"showTimesDaily\") then .showTimesDaily = 0 else . end")
 
 response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getTabHomeInfo(?:&|$)/i && ${response.status} == 200 then response.json.delete(["result.iconInfo", "result.roofTop"])
-response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=hours_home(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result.config.searchFloor.data[]?.searchWords? | arrays) = []")
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=hours_home(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result.config.searchFloor.data[]?.searchWords? | arrays) = [] | del(.result.config.startPopupFloor, .result.config.fixedFloatIconFloor)")
 response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=clickRecommend(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data? | arrays) |= map(select((.insertBizData and .tnTemplate) | not))")
 response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=xview2Config(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.targets[]? | select(.targetId == 34)).layers = []")
 

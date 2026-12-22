@@ -1,0 +1,68 @@
+#!name=携程旅行去广告
+#!desc=移除携程旅行广告
+#!author=ccyykk666[https://github.com/ccyykk666]
+#!category=去广告
+#!system=iOS, iPadOS
+#!loon_version=3.5.1(983)
+#!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/ctrip/icon.png
+#!date=2026-12-23
+
+[Rule]
+DOMAIN, ma-adx.ctrip.com, REJECT
+AND, ((DOMAIN-SUFFIX, ctrip.com), (DOMAIN-KEYWORD, tcpgateway)), REJECT
+AND, ((DOMAIN-SUFFIX, trip.com), (DOMAIN-KEYWORD, tcpgateway)), REJECT
+DOMAIN, nlb-8hi9dz7hg5esxqpn6k.ap-southeast-1.nlb.aliyuncs.com, REJECT
+AND, ((DOMAIN-SUFFIX, ctrip.com), (PROTOCOL, UDP), (DEST-PORT, 443)), REJECT
+AND, ((DOMAIN-SUFFIX, trip.com), (PROTOCOL, UDP), (DEST-PORT, 443)), REJECT
+IP-CIDR, 162.14.145.7/32, REJECT, no-resolve
+IP-CIDR, 162.14.137.0/32, REJECT, no-resolve
+IP-CIDR, 117.131.27.13/32, REJECT, no-resolve
+IP-CIDR, 211.95.54.122/32, REJECT, no-resolve
+IP-CIDR, 114.80.56.124/32, REJECT, no-resolve
+IP-CIDR, 210.13.85.204/32, REJECT, no-resolve
+IP-CIDR, 103.158.15.0/32, REJECT, no-resolve
+IP-CIDR6, 2402:4e00:4010:c::1001/128, REJECT, no-resolve
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/22223\/getCtripHotQueryRec(?:\?.*)?$/i then request.header.set("x-ctx-personal-recommend", "0")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/13916\/(?:json\/tripAds|tripAds\.json)(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".seats = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/13012\/gethomepagepulldowndata(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".data = {}")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/23196\/json\/getServerIP(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".buIPInfoList = [] | .defaultIpList = [] | .preferQuicIpList = [] | .defaultQuicIpList = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/18088\/json\/getTimeZoneServerIpList(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".timeZoneIpMap = {} | .ispIpMap = {} | .timeZoneIpMapQuic = {} | .ispIpMapQuic = {} | .idcServiceInfoMap = {}")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/18088\/getAppConfig(?:\.json)?(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.configList //= []) | (.delCategoryList? | arrays) |= map(select(. != \"MobileHttpToTcpSW\" and . != \"wendao_setting\" and . != \"AuditConfig\" and . != \"ScheduleConfig\")) | .configList |= (map(select(.configCategory != \"MobileHttpToTcpSW\" and .configCategory != \"wendao_setting\" and .configCategory != \"AuditConfig\" and .configCategory != \"ScheduleConfig\")) + [{configCategory:\"MobileHttpToTcpSW\",configContent:({DisableSOTP:true,BlackListForIOS:[\"ctrip.com\"]}|tojson),configId:\"1\",configAbCode:\"-\",configAbKey:\"\"},{configCategory:\"wendao_setting\",configContent:({wendao_ios_open:false,switch:\"0\",pageid:[]}|tojson),configId:\"157641\",configAbCode:\"-\",configAbKey:\"\"},{configCategory:\"AuditConfig\",configContent:({MyCtripWalletSwitch:false}|tojson),configId:\"1\",configAbCode:\"-\",configAbKey:\"\"},{configCategory:\"ScheduleConfig\",configContent:\"{}\",configId:\"1\",configAbCode:\"-\",configAbKey:\"\"}])")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/27533\/json\/getCascadeInfoPlus(?:\?.*)?$/i then response.body.mock("json", `{"resultCode":200,"data":{"items":["{\"type\":\"wxsdk\",\"id\":\"0\"}"],"tabs":[],"done":"1"},"ResponseStatus":{"Ack":"Success","Errors":[]}}`, 200)
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/27533\/json\/getOneRecCard(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data.items? | arrays) = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/27533\/json\/getTravelContentRecommendList(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".data.sectionList = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/14912\/getItineraryInfo(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.itineraryInfo)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/14912\/scheduleListSearch(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if (.extra.noTravelInfoResponse? | type) == \"string\" then .extra.noTravelInfoResponse |= (try (fromjson | del(.travelPlanSectionInfo) | tojson) catch .) else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20725\/json\/searchMyMixListForClient(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".resultList = [] | .entryList = [] | .guideList = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/22223\/getCtripHotQueryRec(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".itemList = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20593\/json\/getHotSearchRespForCtripApp(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.respInfo.searchReferral) | (.respInfo.tabList? | arrays) = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/31383\/json\/agg(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data? | objects) |= (if has(\"CollectRoute\") then .CollectRoute = \"{\\\"code\\\":-1,\\\"message\\\":\\\"result is null\\\"}\" else . end | if has(\"GrantCouponAlert\") then .GrantCouponAlert = \"{\\\"code\\\":-1,\\\"message\\\":\\\"result is null\\\"}\" else . end | if has(\"ActivityInfo\") then .ActivityInfo = \"{\\\"code\\\":-1,\\\"message\\\":\\\"result is null\\\"}\" else . end)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/webapp\/train\/yun\/ctrip-calendar\/subscribePopPage(?:\?.*)?$/i && ${response.status} == 200 then response.body.replace(/"isOpenSubScribePop":true/, "\"isOpenSubScribePop\":false")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/17076\/json\/HomePageSecondScreenRecommend(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".MainRecommendList = [] | .NextRecommendList = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20684\/json\/productSearch(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if ((.products? | arrays | length) <= 3) and ((.total? // 0) > 3) and ((.server.extras.ServerInfo_Extra_SearchToken? // \"\") | startswith(\"djE6Mzo\")) then .products = [] | .tabs = [] | .total = 0 else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/14921\/json\/getDiscountHotels(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".data = []")
+response if ${url} ~= /^https:\/\/(?:sec-)?m\.ctrip\.com\/restapi\/soa2\/14921\/json\/getOrderDetailV1(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.data.togetherModule, .data.module) | (.data.operation.items? | arrays) |= map(select(.operationType != 39 and .operationName != \"Comment\")) | (.data.recommendCoupon? | objects).jumpUrl = \"\" | (.data.presentedCouponDTO? | objects).presentedCouponList = []")
+response if ${url} ~= /^https:\/\/(?:sec-)?m\.ctrip\.com\/restapi\/soa2\/28181\/json\/getCrossCouponList(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.list? | arrays) = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/37417\/getorderdetail(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.data.recommendHotelInfo, .data.activityBanner) | (.data.additionalModulesSwitch? | objects) |= (.isShowCrossRecommendBUProductView = false | .isShowTravelService = false | .isShowOtherCommentEntry = false)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/12465\/h5-json\/getNearbyHotHotel(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.HotelInfoList? | arrays) = [] | .RecordCount = 0 | .DisplayCount = 0")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/22957\/json\/getMedalComponent(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.bannerMedalImageUrlList, .desc, .jumpUrl)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/22015\/getSingleScenePollSheet(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".showNps = \"false\" | .questionList = [] | del(.sceneInfo)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20084\/h5-json\/getDailyBoomProductInfos(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.DailyBoomInfo? | objects) |= (.DailyBoomProductInfo = [] | .ConsumedHotelIdList = []) | (.PageInfo? | objects).HasMore = false")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/35170\/getMarketingSceneListV2(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data.sceneInfoList? | arrays) = []")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/23150\/getOverseaMarketingInfo(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.overseaMarketingComponentInfo)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/32055\/getOutBoundInfo(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("del(.data.outBoundInfo, .data.floatingModelList)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/34697\/getHotGameplayInfo(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".data = {}")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/27533\/json\/getWaterflowInfoPlus(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data? | objects) |= (.items = [({type:\"wxsdk\",id:\"0\"}|tojson)] | .tabs = [] | .done = \"1\")")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/31454\/getInquireInfo(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data? | objects) |= (del(.hourTabConfigs, .personalRecommendSwitchTip, .qualification) | (.portalPromotions? | arrays) = [] | (.customerBanner? | objects) |= (.backgroundImage = \"\" | .jumpUrl = \"\"))")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/31454\/fetchHotelInfoList(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.data.hotelListInfo.bannerList? | arrays) |= map(select(.type != \"ArticleCardBanner\"))")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20466\/getPortalConfig4BnbV2(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if (.result | type) == \"string\" then .result |= (try (fromjson | (.data? | objects) |= (.topBannerVO = [] | .middleBannerV2 = [] | .middleBannerV3 = [] | .searchBannerVO = [] | .searchButtonAdvertising = null | (.otherConfig? | objects) |= (.floatingBall = null | del(.serviceTextConfig)) | (.tabBarModule? | objects).tabBars = []) | tojson) catch .) else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20466\/getPortalFeed4Bnb(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if (.result | type) == \"string\" then .result |= (try (fromjson | (.data? | objects) |= (.stream = [] | .recommendStream = [] | .conditions = [] | .hotFilters = [] | .isFiltersVisible = false | .finished = true) | tojson) catch .) else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20466\/transmissionAuthOnDemand(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if (.result | type) == \"string\" then .result |= (try (fromjson | if ((.data? | type) == \"object\" and (.data | has(\"blocks\")) and (.data | has(\"sceneId\"))) then .data.blocks = [] elif ((.data.badgeImgUrl? // \"\") | tostring | contains(\"bizhuzhinan\")) then .data.items = [] | .data.finished = true else . end | tojson) catch .) else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/20466\/transmissionAuthAlways(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("if (.result | type) == \"string\" then .result |= (try (fromjson | del(.data.resourcePosition) | tojson) catch .) else . end")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/21943\/flightHomeSecondService(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq("(.modules? | arrays) |= map(select(. == \"flightTrip\" or . == \"hasOrder\")) | del(.searchCity, .featuredDeals, .recommendHotRoute, .boardMergeInfo, .destinationBoardModule, .flightRecommendListInfo, .articleVideoModule, .recommendTopicModule, .toolPlay, .flightLowPriceMap, .dailyMeowInfo, .flightTipsInfo, .flightInformationModule, .recommendBestBoard, .recommendGuessLike, .recommendTopRoute, .hotLowpriceMergeInfo, .customRecommendation, .activityCard, .interestingInfo, .specialSummerModule)")
+response if ${url} ~= /^https:\/\/m\.ctrip\.com\/restapi\/soa2\/32956\/json\/trainRecommendArticles(?:\?.*)?$/i && ${response.status} == 200 then response.json.jq(".articles = [] | .totalCount = 0")
+
+[MITM]
+hostname = m.ctrip.com, sec-m.ctrip.com

@@ -1,0 +1,58 @@
+#!name=京东去广告
+#!desc=移除京东广告
+#!author=ccyykk666[https://github.com/ccyykk666], RuCu6[https://github.com/RuCu6]
+#!category=去广告
+#!system=iOS, iPadOS
+#!loon_version=3.5.1(983)
+#!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/icon.png
+#!date=2026-12-09
+
+[Argument]
+HomeClean = switch, true, tag=首页净化
+OrderAds = switch, true, tag=订单页净化
+ProfileClean = switch, true, tag=我的页净化
+ProductClean = switch, true, tag=商品页净化
+
+[Rule]
+AND, ((DOMAIN, api.m.jd.com), (PROTOCOL, TCP)), REJECT-NO-DROP
+
+[Rewrite]
+request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?/i && (${request.header['Available-Dictionary']} != null || ${request.header['Accept-Encoding']} ~= /\b(?:dcb|dcz|zstd)\b/i || ${url} ~= /[?&]functionId=(?:wareBusiness|welcomeHome)(?:&|$)/i) then request.header.set("Accept-Encoding", "gzip, deflate, br") | request.header.del("Available-Dictionary")
+request if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:cartCouponRecommendGoods|intelligentRecommendSku|stationPullService)(?:&|$)/i then reject_dict(200)
+request if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=searchBoxWord(?:&|$)/i then reject_dict(200)
+
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=uniformRecommend6(?:&|$)/i then response.body.mock("json", `{"code":"0","tabId":-1,"wareInfoList":[],"adIds":"","waterFlow":"0","isPreload":0}`, 200)
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=basicConfig(?:&|$)/i && ${response.status} == 200 then response.json.replace(["data.JDMessage.socketmonitor.isSocketEstablishedAhead", "data.JDMessage.socketmonitor.isSocketReport", "data.JDHttpToolKit.httpdns.httpdns", "data.JDFoundationConfig.brUpdateConfig.dcbEnable", "data.JDFoundationConfig.brUpdateConfig.appDcbEnable"], [0, 0, 0, "0", "0"])
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getBubbleInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result? | arrays) |= map(select(.position != \"find\" and .extraMap?.tab != \"Promotion\")) | if (.result? | arrays | length) == 0 then .islandConfig = false else . end")
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=cart(?:&|$)/i && ${response.status} == 200 then response.json.delete(["cartLocationMap.loc_emptyCartFloor2", "emptyCartRecommendFloor"])
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryPagePopWindow(?:&|$)/i && ${response.status} == 200 then response.json.jq("if .stayWindowModule?.floor?.boardParams?.ubbLocId == \"totitapop\" then del(.stayWindowModule) else . end")
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=start(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.images? | arrays) = [] | if has(\"showTimesDaily\") then .showTimesDaily = 0 else . end")
+
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getTabHomeInfo(?:&|$)/i && ${response.status} == 200 then response.json.delete(["result.iconInfo", "result.roofTop"])
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=hours_home(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result.config.searchFloor.data[]?.searchWords? | arrays) = [] | del(.result.config.startPopupFloor, .result.config.fixedFloatIconFloor)")
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=clickRecommend(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data? | arrays) |= map(select((.insertBizData and .tnTemplate) | not))")
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=xview2Config(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.targets[]? | select(.targetId == 34)).layers = []")
+
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=newPurchaseWareCheck(?:&|$)/i && ${response.status} == 200 then response.json.delete("purchaseOrder") | response.json.replace("hitOrderHighPriceNewStyle", 0)
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=getGiftBuyEntryInfo(?:&|$)/i && ${response.status} == 200 then response.json.replace(["newMyOrder", "data.newMyOrder"], [false, false])
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryListAsyncInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data? | objects).guide = {}")
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=obtainBffGrowingInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.floorList? | arrays) = []")
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=queryFloorDetailInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("def keep: map(select(.mId | IN(\"async_circleTopicFloor\", \"async_recommendFloor\", \"async_takeoutCrossFloor\", \"async_taro_contentGrassUpFloor\", \"bpDynamicFloor\", \"plusFloor\") | not)); (.floors? | arrays) |= keep | (.data.floors? | arrays) |= keep")
+
+response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=querySmallVideoWindow(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.result.contents? | arrays) = []")
+response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=asyncWare(?:&|$)/i && ${response.status} == 200 then response.json.jq("del(.mergePatches[]? | select(.patch == \"commonBaseInfo.data\") | .data.liveInfo)")
+
+response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=personalCenter(?:&|$)/i && ${response.status} == 200 then response.json.delete("data.operationBanner")
+response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=xview2Config(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.targets[]? | select(.targetId == 90 or .targetId == 141)).layers = []")
+response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=personInfoAsync(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.data.motionDataList? | arrays) |= map(select(.refId != \"actionTNFloor\" or (.functionId != \"dianpuguanzhu_1\" and .targetFunctionId != \"dianpuguanzhu\")))")
+response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=queryCircleInfo(?:&|$)/i && ${response.status} == 200 then response.json.jq("(.wareInfoList? | arrays) = [] | if has(\"hasNextPage\") then .hasNextPage = false else . end | if has(\"hasNext\") then .hasNext = false else . end")
+
+[Script]
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/(?:api|client\.action)\?(?:[^#]*&)?functionId=welcomeHome(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东首页净化", timeout=20, requires_body=true
+response if ${OrderAds} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:deliverLayer|myOrderInfo|newUserAllOrderList|orderTrackBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东订单净化", timeout=20, requires_body=true
+response if ${ProfileClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:myjdSetBusiness|personinfoBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东我的页净化", timeout=20, requires_body=true
+response if ${ProductClean} == true && ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=(?:queryEvaluateFloors|wareBusiness)(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东商品页净化", timeout=20, requires_body=true
+response if ${url} ~= /^https:\/\/api\.m\.jd\.com\/client\.action\?(?:[^#]*&)?functionId=uniformRecommend(?:&|$)/i && ${response.status} == 200 && (${response.header['Content-Encoding']} == null || ${response.header['Content-Encoding']} ~= /^(?:identity|gzip|deflate|br)$/i) then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/jingdong/Jingdong_remove_ads.js", {${HomeClean}, ${OrderAds}, ${ProfileClean}, ${ProductClean}}) with tag="京东推荐净化", timeout=20, requires_body=true
+
+[MITM]
+hostname = api.m.jd.com

@@ -1,0 +1,22 @@
+#!name=Keep去广告
+#!desc=移除Keep广告
+#!author=ccyykk666[https://github.com/ccyykk666], ddgksf2013[https://github.com/ddgksf2013]
+#!category=去广告
+#!system=iOS, iPadOS
+#!loon_version=3.5.1(978)
+#!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/keep/icon.jpg
+#!date=2026-12-03
+
+[Rewrite]
+request if ${url} ~= /^https?:\/\/(?:api|kad)\.gotokeep\.com\/op-engine-webapp\/v\d+\/ad(?:\/|\?|$)/ then reject(200)
+request if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/(?:guide-webapp\/v\d+\/popup\/getPopUp|running\/v\d+\/home\/dialog|kprime\/v\d+\/popups\/primeGuide|cauchy\/growth\/init|ads\/v\d+\/ads\/preload|training\/box\/config|search\/v\d+\/(?:default\/keyword|hotword|hotHashtag|hotCourse)\/list|anno\/v\d+\/upgrade\/check)(?:\?.*)?$/ then reject(200)
+request if ${url} ~= /^https?:\/\/hc-ssp\.sm\.cn(?:\/|$)/ then reject(200)
+request if ${url} ~= /^https?:\/\/store\.gotokeep\.com\/api\/v1\/marketing\/sportCoin\/notice(?:\?.*)?$/ then reject_dict(200)
+request if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/athena\/v\d+\/people\/encrypt\/my(?:\?.*)?$/ then request.header.del("x-encrypt-code")
+response if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/athena\/v\d+\/people\/(?:encrypt\/)?my(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq("(.data? | objects) |= (.floatingInfo = {} | del(.memberInfo))")
+response if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/twins\/v4\/feed\/course(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq("(.data.modules? | arrays) |= map(select(.code != \"homepageCommonContainer\" and .code != \"homepageLive\"))")
+response if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/config\/v\d+\/basic(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq("(.data.bottomBarControl? | objects) |= (.defaultTab = \"home\" | (.tabs? | arrays) |= map(select(.tabType == \"home\" or .tabType == \"dynamic_sports\" or .tabType == \"personal\"))) | (.data.homeTabs? | arrays) |= map(select(.type == \"homeRecommend\" or .type == \"homePrime\") | .default = (.type == \"homeRecommend\"))")
+response if ${url} ~= /^https?:\/\/api\.gotokeep\.com\/pencil-webapp\/play\/v1\/games(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq("(.data.games? | arrays | .[] | select(.gameType == \"outdoorRunning\" or .gameType == \"indoorRunning\") | .microGames? | arrays | .[] | select(.leftIcon?.type == \"aiMode\")).leftIcon = null")
+
+[MITM]
+hostname = api.gotokeep.com, hc-ssp.sm.cn, kad.gotokeep.com, store.gotokeep.com

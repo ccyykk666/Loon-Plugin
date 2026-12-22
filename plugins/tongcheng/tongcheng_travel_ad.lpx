@@ -5,15 +5,28 @@
 #!system=iOS, iPadOS
 #!loon_version=3.5.1(983)
 #!icon=https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/icon.png
-#!date=2026-12-03
+#!date=2026-12-23
+
+[Argument]
+HomeClean = switch, true, tag=[首页] 首页净化
+BottomClean = switch, true, tag=[底栏] 底栏净化
+SearchClean = switch, true, tag=[搜索] 热搜与推荐净化
+TripClean = switch, true, tag=[行程] 行程页净化
+MineClean = switch, true, tag=[我的] 页面净化
 
 [Rewrite]
 request if ${url} ~= /^https:\/\/wx\.17u\.cn\/mihawkapi\/ad\/info(?:\?.*)?$/ then reject(200)
-request if ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/(?:appindexnew\/index\/(?:openscreen|appPopup|newmemberzone|getsecondfloorlist)|userextend\/member\/screenPop|appfeeds\/recommend)(?:\?.*)?$/ then reject(200)
+request if ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/(?:appindexnew\/index\/(?:openscreen|appPopup)|userextend\/member\/screenPop)(?:\?.*)?$/ then reject(200)
+request if ${HomeClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/(?:appindexnew\/index\/(?:newmemberzone|getsecondfloorlist)|appfeeds\/recommend)(?:\?.*)?$/ then reject(200)
 response if ${url} ~= /^https:\/\/m\.ly\.com\/wlfrontend\/module\/index\/appIndexStaticConfig(?:\?.*)?$/ && ${response.status} == 200 then response.json.jq("if .IsSucess == true then (.Body.bannerInfo? | objects) |= (.bannerList = [] | .total = 0) else . end")
 
 [Script]
-response if ${url} ~= /^https:\/\/(?:quic-tcmapi\.elong\.com\/hotel\/getNewMainFlowV2|tcmobileapi\.17usoft\.com\/(?:userextend\/member\/myIndex\/v[34]|apptravel\/travel\/list|appindexnew\/index\/(?:getindexlayoutcelllist|getindexlayoutconfig|getsearchboxtext)|appsearch\/check\/(?:hotlist|searchnearbyscenery)))(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="tongcheng", requires_body=true, binary_body_mode=true, timeout=10
+response if ${url} ~= /^https:\/\/quic-tcmapi\.elong\.com\/hotel\/getNewMainFlowV2(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程酒店净化", requires_body=true, binary_body_mode=true, timeout=10
+response if ${HomeClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/appindexnew\/index\/getindexlayoutcelllist(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程首页净化", requires_body=true, binary_body_mode=true, timeout=10
+response if ${BottomClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/appindexnew\/index\/getindexlayoutconfig(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程底栏净化", requires_body=true, binary_body_mode=true, timeout=10
+response if ${SearchClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/(?:appindexnew\/index\/getsearchboxtext|appsearch\/check\/(?:hotlist|searchnearbyscenery))(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程搜索净化", requires_body=true, binary_body_mode=true, timeout=10
+response if ${TripClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/apptravel\/travel\/list(?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程行程净化", requires_body=true, binary_body_mode=true, timeout=10
+response if ${MineClean} == true && ${url} ~= /^https:\/\/tcmobileapi\.17usoft\.com\/userextend\/member\/myIndex\/v[34](?:\?.*)?$/ && ${request.method} == "POST" && ${response.status} == 200 then script("https://raw.githubusercontent.com/ccyykk666/Loon-Plugin/main/plugins/tongcheng/tongcheng_travel_ad.js") with tag="同程我的页净化", requires_body=true, binary_body_mode=true, timeout=10
 
 [MITM]
 hostname = tcmobileapi.17usoft.com, wx.17u.cn, m.ly.com, quic-tcmapi.elong.com

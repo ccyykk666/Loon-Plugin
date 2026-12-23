@@ -61,96 +61,116 @@
   }
 
   function cleanHome(body) {
-    if (!Array.isArray(body.cellList)) return false;
+    var changed = false;
     var removed = ['vvmarketingNewModule_1068', 'vvporcelain_1144', 'vvfeeds',
-      'vvnewCustomerWelfare_1101', 'vvHotelSearchModule'];
-    var cells = body.cellList.filter(function (cell) {
-      return !cell || removed.indexOf(cell.cellType) === -1;
-    });
-    if (!cells.length) return false;
-    body.cellList = cells;
-    if (Array.isArray(body.priorityTypeList)) {
-      body.priorityTypeList = body.priorityTypeList.map(function (group) {
-        return Array.isArray(group) ? group.filter(function (type) {
-          return removed.indexOf(type) === -1;
-        }) : group;
+      'vvnewCustomerWelfare_1101', 'vvnewCustomerWelfare_1068', 'vvHotelSearchModule',
+      'vvpromotionBanner', 'vvpromotionGrid', 'vvbanner_1068'];
+    if (Array.isArray(body.cellList)) {
+      var cells = body.cellList.filter(function (cell) {
+        return !cell || removed.indexOf(cell.cellType) === -1;
       });
-    }
-    if (body.searchWordInfo && Array.isArray(body.searchWordInfo.searchWordList)) {
-      body.searchWordInfo.searchWordList = [];
-    }
-    cells.forEach(function (cell) {
-      if (!cell || cell.cellType !== 'vventranceA' || !Array.isArray(cell.itemList)) return;
-      cell.itemList.forEach(function (page) {
-        if (!page) return;
-        (Array.isArray(page.itemList) ? page.itemList : [page]).forEach(function (item) {
-          if (!item || (item.type !== 'vventranceItemFirst_1062' &&
-              item.type !== 'vventranceItemSecond_1062')) return;
-          delete item.tagText;
-          delete item.markId;
+      if (!cells.length) return false;
+      if (cells.length !== body.cellList.length) {
+        body.cellList = cells;
+        changed = true;
+      }
+      cells.forEach(function (cell) {
+        if (!cell || cell.cellType !== 'vventranceA' || !Array.isArray(cell.itemList)) return;
+        cell.itemList.forEach(function (page) {
+          if (!page) return;
+          (Array.isArray(page.itemList) ? page.itemList : [page]).forEach(function (item) {
+            if (!item || (item.type !== 'vventranceItemFirst_1062' &&
+                item.type !== 'vventranceItemSecond_1062')) return;
+            if (Object.prototype.hasOwnProperty.call(item, 'tagText')) {
+              delete item.tagText;
+              changed = true;
+            }
+            if (Object.prototype.hasOwnProperty.call(item, 'markId')) {
+              delete item.markId;
+              changed = true;
+            }
+          });
         });
       });
+    }
+    if (Array.isArray(body.priorityTypeList)) {
+      body.priorityTypeList = body.priorityTypeList.map(function (group) {
+        if (!Array.isArray(group)) return group;
+        var next = group.filter(function (type) {
+          return removed.indexOf(type) === -1;
+        });
+        if (next.length !== group.length) changed = true;
+        return next;
+      });
+    }
+    if (body.searchWordInfo && Array.isArray(body.searchWordInfo.searchWordList) &&
+        body.searchWordInfo.searchWordList.length) {
+      body.searchWordInfo.searchWordList = [];
+      changed = true;
+    }
+    ['secondFloor', 'secFloor', 'pullVideo', 'floatActivity'].forEach(function (key) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && body[key] != null) {
+        delete body[key];
+        changed = true;
+      }
     });
-    return true;
+    return changed;
+  }
+
+  function cleanSecondFloor(body) {
+    var changed = false;
+    if (Array.isArray(body.secondFloorList) && body.secondFloorList.length) {
+      body.secondFloorList = [];
+      changed = true;
+    }
+    ['bgUrl', 'couponInfo'].forEach(function (key) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && body[key] != null) {
+        delete body[key];
+        changed = true;
+      }
+    });
+    return changed;
   }
 
   function cleanNavigation(body) {
-    if (!Array.isArray(body.menuList) || !Array.isArray(body.menuDarkList)) return false;
-    var required = ['Tab_ShouYe', 'tab_trip', 'Tab_WoDe'];
-    var lists = [body.menuList, body.menuDarkList];
-    if (!lists.every(function (list) {
-      return required.every(function (type) {
-        return list.some(function (item) { return item && item.type === type; });
-      });
-    })) return false;
-    var length = body.menuList.length + body.menuDarkList.length;
-    function keep(item) {
-      return !item || (item.type !== 'Tab_Destination_Flutter' && item.type !== 'tab_welfarecenter');
+    var changed = false;
+    if (Array.isArray(body.menuList) && Array.isArray(body.menuDarkList)) {
+      var required = ['Tab_ShouYe', 'tab_trip', 'Tab_WoDe'];
+      var lists = [body.menuList, body.menuDarkList];
+      if (lists.every(function (list) {
+        return required.every(function (type) {
+          return list.some(function (item) { return item && item.type === type; });
+        });
+      })) {
+        var length = body.menuList.length + body.menuDarkList.length;
+        function keep(item) {
+          return !item || (item.type !== 'Tab_Destination_Flutter' && item.type !== 'tab_welfarecenter');
+        }
+        body.menuList = body.menuList.filter(keep);
+        body.menuDarkList = body.menuDarkList.filter(keep);
+        if (body.menuList.length + body.menuDarkList.length !== length) changed = true;
+      }
     }
-    body.menuList = body.menuList.filter(keep);
-    body.menuDarkList = body.menuDarkList.filter(keep);
-    return body.menuList.length + body.menuDarkList.length !== length;
-  }
-
-  function cleanHotel() {
-    var original = $response.body;
-    if (Object.prototype.toString.call(original) !== '[object Uint8Array]' ||
-        original.length === 0 || original.length > 131072) return {};
-    var decoded = loadCodec().brotliDecode(original);
-    if (decoded.length > 65536) return {};
-    var data = JSON.parse(decodeUTF8(decoded));
-    if (!data || data.IsError !== false || !Array.isArray(data.bannerInfos) ||
-        !data.bannerInfos.length) return {};
-    data.bannerInfos = [];
-    var bytes = encodeUTF8(JSON.stringify(data));
-    if (bytes.length > 65536) return {};
-    var output = new Uint8Array(bytes.length + 4);
-    var blockHeader = ((bytes.length - 1) << 4) | (1 << 20);
-    output[0] = blockHeader & 255;
-    output[1] = (blockHeader >>> 8) & 255;
-    output[2] = (blockHeader >>> 16) & 255;
-    output.set(bytes, 3);
-    output[output.length - 1] = 3;
-    var headers = Object.assign({}, $response.headers || {});
-    Object.keys(headers).forEach(function (key) {
-      if (/^(content-length|transfer-encoding|etag|content-md5)$/i.test(key)) delete headers[key];
+    ['activityTips', 'welfareCenter'].forEach(function (key) {
+      if (Object.prototype.hasOwnProperty.call(body, key) && body[key] != null) {
+        delete body[key];
+        changed = true;
+      }
     });
-    return { body: output, headers: headers };
+    return changed;
   }
 
   function transform() {
     if (typeof $request === 'undefined' || typeof $response === 'undefined' ||
         $request.method !== 'POST' || String($response.status) !== '200') return {};
-    if (/^https:\/\/quic-tcmapi\.elong\.com\/hotel\/getNewMainFlowV2(?:\?.*)?$/.test($request.url)) {
-      return cleanHotel();
-    }
-    var route = /^https:\/\/tcmobileapi\.17usoft\.com\/(userextend\/member\/myIndex\/v[34]|apptravel\/travel\/list|appindexnew\/index\/(?:getindexlayoutcelllist|getindexlayoutconfig|getsearchboxtext)|appsearch\/check\/(?:hotlist|searchnearbyscenery))(?:\?.*)?$/.exec($request.url);
+    var route = /^https:\/\/tcmobileapi\.17usoft\.com\/(userextend\/member\/myIndex\/v[34]|apptravel\/travel\/list|appindexnew\/index\/(?:getindexlayoutcelllist|getsecondfloorlist|getindexlayoutconfig|getsearchboxtext)|appsearch\/check\/(?:hotlist|searchnearbyscenery))(?:\?.*)?$/.exec($request.url);
     if (!route) return {};
     var routes = {
       'userextend/member/myIndex/v3': 'mine',
       'userextend/member/myIndex/v4': 'mine',
       'apptravel/travel/list': 'trip',
       'appindexnew/index/getindexlayoutcelllist': 'home',
+      'appindexnew/index/getsecondfloorlist': 'secondFloor',
       'appindexnew/index/getindexlayoutconfig': 'navigation',
       'appindexnew/index/getsearchboxtext': 'search',
       'appsearch/check/hotlist': 'hotlist',
@@ -161,8 +181,7 @@
     if (headerValue(originalHeaders, 'sv') !== '3' ||
         headerValue(originalHeaders, 'denc').toLowerCase() !== 'br' ||
         headerValue(originalHeaders, 'secver') !== '4' ||
-        !/^[a-f0-9]{32}$/i.test(headerValue(originalHeaders, 'reqdata')) ||
-        headerValue(originalHeaders, 'x-tongcheng-clean')) return {};
+        !/^[a-f0-9]{32}$/i.test(headerValue(originalHeaders, 'reqdata'))) return {};
     var original = $response.body;
     if (Object.prototype.toString.call(original) !== '[object Uint8Array]' ||
         original.length < 289 || original.length > 131072) return {};
@@ -193,6 +212,8 @@
     var changes = 0;
     if (routeName === 'home') {
       if (!cleanHome(body)) return {};
+    } else if (routeName === 'secondFloor') {
+      if (!cleanSecondFloor(body)) return {};
     } else if (routeName === 'navigation') {
       if (!cleanNavigation(body)) return {};
     } else if (routeName === 'search') {
@@ -256,13 +277,12 @@
     var reqdata = responseDigest(codec, output);
     var headers = Object.assign({}, originalHeaders);
     Object.keys(headers).forEach(function (key) {
-      if (/^(sv|denc|x-tefe-compress|content-encoding|content-length|transfer-encoding|content-type|x-tongcheng-clean|reqdata)$/.test(key.toLowerCase())) {
+      if (/^(sv|denc|x-tefe-compress|content-encoding|content-length|transfer-encoding|content-type|etag|content-md5|reqdata)$/.test(key.toLowerCase())) {
         delete headers[key];
       }
     });
     headers['Content-Type'] = 'application/json; charset=utf-8';
     headers.reqdata = reqdata;
-    headers['X-Tongcheng-Clean'] = 'tongcheng; route=' + routeName;
     return { body: output, headers: headers };
   }
 

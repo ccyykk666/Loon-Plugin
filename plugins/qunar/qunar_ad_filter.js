@@ -102,7 +102,7 @@ SOFTWARE.
   };
   const MAX_PACKET = 262144;
   const MAX_JSON = 2097152;
-  const QRT = /[?&]qrt=(p_homeRecommend|p_homeSwitch_migration|qpub_animateSloganView|p_secondScreen_cards|pp_gw_u_myMainCard|pp_gw_u_myHeadInfo|suggestion_operation_app|innovation_popular_recommend|innovation_rankinglist_head|innovation_single_rankinglist|content_api_common_desert_damo_getPostList|content_api_common_feed_open_postList|content_flight_common_getFeedFallbackResult|f_flight_homecard_sort_item|f_flight_home_head|f_flight_home_marketing|f_flight_home_carousel|f_flight_homecard_secondFloor)(?:&|$)/;
+  const QRT = /[?&]qrt=(p_homeRecommend|p_homeSwitch_migration|qpub_animateSloganView|p_secondScreen_cards|pp_gw_u_myMainCard|pp_gw_u_myHeadInfo|pp_gw_u_myOrderBanner|m_gw_myPage_doAppDelivery|suggestion_operation_app|innovation_popular_recommend|innovation_rankinglist_head|innovation_single_rankinglist|content_api_common_desert_damo_getPostList|content_api_common_feed_open_postList|content_flight_common_getFeedFallbackResult|f_flight_homecard_sort_item|f_flight_home_head|f_flight_home_marketing|f_flight_home_carousel|f_flight_homecard_secondFloor|h_hotelAdRecommend|h_homePageHotelFeed|h_hhotdog_dest_recommend|h_homeresource|h_uranus_SearchNavigation)(?:&|$)/;
   function u32(bytes, offset) {
     return ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
   }
@@ -229,7 +229,11 @@ SOFTWARE.
     }
     switch (qrt) {
       case "p_homeRecommend":
-        clear(data, "recList");
+        if (!Array.isArray(data.recList) || data.recList.length !== 1 || !data.recList[0] ||
+            data.recList[0].imageURL || data.recList[0].jumpURL) {
+          data.recList = [{ recID: "0", imageURL: "", jumpURL: "" }];
+          changed = true;
+        }
         break;
       case "p_homeSwitch_migration":
         if (data.sdkAdSwitch === true) { data.sdkAdSwitch = false; changed = true; }
@@ -250,8 +254,20 @@ SOFTWARE.
         remove(data, "rightQuickEntrance");
         remove(data, "freeMemberBanner2025");
         break;
+      case "pp_gw_u_myOrderBanner":
+        if (Object.keys(data).length) { object.data = {}; changed = true; }
+        break;
+      case "m_gw_myPage_doAppDelivery":
+        remove(data, "floatInfo");
+        remove(data, "popInfo");
+        break;
       case "suggestion_operation_app":
-        clear(data, "operationItems");
+        if (!Array.isArray(data.operationItems) || data.operationItems.length !== 1 || !data.operationItems[0] ||
+            data.operationItems[0].homeQuery || data.operationItems[0].searchQuery) {
+          data.operationItems = [{ homeQuery: "", searchQuery: "" }];
+          changed = true;
+        }
+        if (typeof data.requestId === "string" && data.requestId.length) { data.requestId = ""; changed = true; }
         break;
       case "innovation_popular_recommend":
         clear(data, "advertisementList");
@@ -264,7 +280,11 @@ SOFTWARE.
         if (data.infoFlowCard && typeof data.infoFlowCard === "object") clear(data.infoFlowCard, "list");
         break;
       case "content_api_common_feed_open_postList":
-        if (!data.bstatus || data.bstatus.code === 0) clear(data, "list");
+        if (!data.bstatus || data.bstatus.code === 0) {
+          clear(data, "list");
+          if (data.isLastOne !== true) { data.isLastOne = true; changed = true; }
+          if (data.lastOne !== true) { data.lastOne = true; changed = true; }
+        }
         break;
       case "content_flight_common_getFeedFallbackResult":
         clear(data, "postList");
@@ -289,6 +309,27 @@ SOFTWARE.
         break;
       case "f_flight_homecard_secondFloor":
         remove(data, "activity");
+        break;
+      case "h_hotelAdRecommend":
+        clear(data, "adBanner");
+        remove(data, "redEnvelopeInfo");
+        break;
+      case "h_homePageHotelFeed":
+        clear(data, "cardList");
+        if (data.hasMore === true) { data.hasMore = false; changed = true; }
+        break;
+      case "h_hhotdog_dest_recommend":
+        if (data.showCurDestRecommend === true) { data.showCurDestRecommend = false; changed = true; }
+        clear(data, "curDestRecommendHotels");
+        remove(data, "bdRecommend");
+        break;
+      case "h_homeresource":
+        clear(data, "popupList");
+        break;
+      case "h_uranus_SearchNavigation":
+        for (const key of ["presetPlaceholder", "presetKeyWord", "prefixWord"]) {
+          if (typeof data[key] === "string" && data[key].length) { data[key] = ""; changed = true; }
+        }
         break;
     }
     return changed;

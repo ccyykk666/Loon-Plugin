@@ -222,11 +222,6 @@
           changes++;
           return false;
         }
-        if (cell && (cell.cellType === 'vbMemberH3' || cell.cellType === 'vbMemberV4') &&
-            Object.prototype.hasOwnProperty.call(cell, 'blackWhale')) {
-          delete cell.blackWhale;
-          changes++;
-        }
         if (cell && cell.cellType === 'vbMemberV4' &&
             Object.prototype.hasOwnProperty.call(cell, 'tip')) {
           delete cell.tip;
